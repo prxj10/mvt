@@ -1,0 +1,631 @@
+# PROGRAM 6 – MAVEN WEB APPLICATION DEPLOYMENT USING JENKINS, ANSIBLE AND TOMCAT (mvt)
+
+---
+
+# STEP 1 — CREATE MAVEN WEB APPLICATION
+
+```bash
+mvn archetype:generate -DgroupId=com.example -DartifactId=mvt -DarchetypeArtifactId=maven-archetype-webapp -DinteractiveMode=false
+```
+
+Expected Output:
+
+```text
+[INFO] BUILD SUCCESS
+```
+
+---
+
+# STEP 2 — GO INSIDE PROJECT
+
+```bash
+cd mvt
+```
+
+---
+
+# STEP 3 — OPEN pom.xml
+
+```bash
+gedit pom.xml
+```
+
+---
+
+# STEP 4 — REPLACE pom.xml
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.example</groupId>
+  <artifactId>mvt</artifactId>
+  <packaging>war</packaging>
+  <version>1.0-SNAPSHOT</version>
+
+  <name>mvt Maven Webapp</name>
+  <url>http://maven.apache.org</url>
+
+  <dependencies>
+
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>3.8.1</version>
+      <scope>test</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>javax.servlet</groupId>
+      <artifactId>javax.servlet-api</artifactId>
+      <version>4.0.1</version>
+      <scope>provided</scope>
+    </dependency>
+
+  </dependencies>
+
+  <build>
+
+    <plugins>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-war-plugin</artifactId>
+        <version>3.4.0</version>
+      </plugin>
+
+    </plugins>
+
+    <finalName>mvt</finalName>
+
+  </build>
+
+</project>
+```
+
+---
+
+# STEP 5 — SAVE FILE
+
+---
+
+# STEP 6 — CREATE ansible DIRECTORY
+
+```bash
+mkdir ansible
+```
+
+---
+
+# STEP 7 — GO INSIDE ansible DIRECTORY
+
+```bash
+cd ansible
+```
+
+---
+
+# STEP 8 — CREATE hosts.ini
+
+```bash
+gedit hosts.ini
+```
+
+---
+
+# STEP 9 — ADD THIS
+
+```ini
+[web]
+localhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3
+```
+sudo find /var/snap/jenkins -type d -name workspace
+---
+
+# STEP 10 — SAVE FILE
+
+---
+
+# STEP 11 — CREATE playbook.yml
+
+```bash
+gedit playbook.yml
+```
+
+---
+
+# STEP 12 — ADD THIS
+
+```yaml
+- name: Deploy to Tomcat
+  hosts: web
+  become: yes
+
+  tasks:
+
+    - name: Copy WAR file to Tomcat
+      copy:
+        src: "/var/snap/jenkins/5042/workspace/mvt/target/mvt.war"
+        dest: "/opt/tomcat/webapps/mvt.war"
+        remote_src: no
+
+    - name: Restart Tomcat
+      shell: systemctl restart tomcat
+```
+
+---
+
+# STEP 13 — SAVE FILE
+
+---
+
+# STEP 14 — GO BACK TO PROJECT ROOT
+
+```bash
+cd ..
+```
+
+---
+
+# STEP 15 — BUILD MAVEN WEB APPLICATION
+
+```bash
+mvn clean install
+```
+
+Expected Output:
+
+```text
+BUILD SUCCESS
+```
+
+---
+
+# STEP 16 — VERIFY WAR FILE
+
+```bash
+ls target
+```
+
+Expected Output:
+
+```text
+mvt.war
+```
+
+---
+
+# STEP 17 — VERIFY PROJECT STRUCTURE
+
+```bash
+tree
+```
+
+---
+
+# STEP 18 — INITIALIZE GIT
+
+```bash
+git init
+```
+
+---
+
+# STEP 19 — CREATE Jenkinsfile
+
+```bash
+gedit Jenkinsfile
+```
+
+---
+
+# STEP 20 — ADD THIS
+
+```groovy
+pipeline {
+    agent any
+
+    tools {
+        maven 'Maven'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                git branch: 'master', url: 'https://github.com/prxj10/mvt.git'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh 'mvn clean package'
+            }
+        }
+
+        stage('Archive') {
+            steps {
+                archiveArtifacts artifacts: 'target/*.war', fingerprint: true
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh 'ansible-playbook ansible/playbook.yml -i ansible/hosts.ini'
+            }
+        }
+
+    }
+
+    post {
+        success {
+            echo 'Build and deployment successful!'
+        }
+
+        failure {
+            echo 'Build failed!'
+        }
+    }
+}
+```
+
+---
+
+# STEP 21 — SAVE FILE
+
+---
+
+# STEP 22 — PUSH PROJECT TO GITHUB
+
+```bash
+git add .
+
+git commit -m "Initial Commit"
+
+git remote add origin https://github.com/prxj10/mvt.git
+
+git remote set-url origin https://ghp_YOURTOKEN@github.com/prxj10/mvt.git
+
+git push -u origin master
+```
+
+---
+
+# STEP 23 — OPEN JENKINS
+
+```text
+http://localhost:8080
+```
+
+---
+
+# STEP 24 — CREATE NEW ITEM
+
+```text
+Name : mvt
+
+Type : Pipeline
+```
+
+---
+
+# STEP 25 — CONFIGURE PIPELINE
+
+```text
+Pipeline script from SCM
+```
+
+---
+
+# STEP 26 — SELECT SCM
+
+```text
+Git
+```
+
+---
+
+# STEP 27 — REPOSITORY URL
+
+```text
+https://github.com/prxj10/mvt.git
+```
+
+---
+
+# STEP 28 — BRANCH
+
+```text
+*/master
+```
+
+---
+
+# STEP 29 — SCRIPT PATH
+
+```text
+Jenkinsfile
+```
+
+---
+
+# STEP 30 — SAVE
+
+```text
+Apply → Save
+```
+
+---
+
+# STEP 31 — CLICK BUILD NOW
+
+Expected Output:
+
+```text
+Finished: SUCCESS
+```
+
+---
+
+# STEP 32 — VERIFY JENKINS BUILD
+
+Open Jenkins Job:
+
+```text
+mvt
+```
+
+Click:
+
+```text
+Build History → #1
+```
+
+Expected Output:
+
+```text
+Finished: SUCCESS
+```
+
+---
+
+# STEP 33 — VERIFY AUTOMATIC DEPLOYMENT
+
+```bash
+sudo ls /opt/tomcat/webapps
+```
+
+Expected Output:
+
+```text
+ROOT
+docs
+examples
+host-manager
+manager
+mvt
+mvt.war
+```
+
+---
+
+# STEP 34 — VERIFY WAR FILE INSIDE TOMCAT
+
+```bash
+sudo ls -l /opt/tomcat/webapps/mvt.war
+```
+
+Expected Output:
+
+```text
+-rw-r--r-- 1 root root xxxx mvt.war
+```
+
+---
+
+# STEP 35 — VERIFY APPLICATION DIRECTORY
+
+```bash
+sudo ls /opt/tomcat/webapps/mvt
+```
+
+Expected Output:
+
+```text
+META-INF
+WEB-INF
+index.jsp
+```
+
+---
+
+# STEP 36 — OPEN APPLICATION
+
+```text
+http://localhost:9090/mvt/
+```
+
+Expected Output:
+
+```text
+Apache Maven Web Application
+```
+
+or
+
+```text
+Maven Webapp Home Page
+```
+
+---
+
+# STEP 37 — IF AUTOMATIC DEPLOYMENT FAILS
+
+```bash
+sudo cp target/mvt.war /opt/tomcat/webapps
+```
+
+---
+
+# STEP 38 — VERIFY MANUAL COPY
+
+```bash
+sudo ls /opt/tomcat/webapps
+```
+
+Expected Output:
+
+```text
+mvt.war
+```
+
+---
+
+# STEP 39 — RESTART TOMCAT
+
+```bash
+sudo -i
+
+cd /opt/tomcat/bin
+
+sh shutdown.sh
+
+sh startup.sh
+```
+
+Expected Output:
+
+```text
+Tomcat started.
+```
+
+---
+
+# STEP 40 — VERIFY TOMCAT IS RUNNING
+
+```bash
+ps -ef | grep tomcat
+```
+
+Expected Output:
+
+```text
+tomcat .... java ....
+```
+
+---
+
+# STEP 41 — OPEN APPLICATION AGAIN
+
+```text
+http://localhost:9090/mvt/
+```
+
+Expected Output:
+
+```text
+Apache Maven Web Application
+```
+
+or
+
+```text
+Maven Webapp Home Page
+```
+
+---
+
+# STEP 42 — OPTIONAL TOMCAT MANAGER VERIFICATION
+
+Open:
+
+```text
+http://localhost:9090/manager/html
+```
+
+Verify:
+
+```text
+mvt
+
+Running = true
+```
+
+---
+
+# STEP 43 — VERIFY DEPLOYED FILES
+
+```bash
+sudo ls /opt/tomcat/webapps/mvt/WEB-INF
+```
+
+Expected Output:
+
+```text
+web.xml
+classes
+lib
+```
+
+---
+
+# STEP 44 — FINAL PROJECT STRUCTURE
+
+```bash
+tree
+```
+
+Expected Structure:
+
+```text
+mvt
+├── ansible
+│   ├── hosts.ini
+│   └── playbook.yml
+├── Jenkinsfile
+├── pom.xml
+├── src
+│   └── main
+│       └── webapp
+└── target
+    └── mvt.war
+```
+
+---
+
+# EXPECTED PIPELINE STAGES
+
+```text
+1. Checkout
+2. Build
+3. Archive
+4. Deploy
+```
+
+---
+
+# FINAL OUTPUT
+
+```text
+Maven Build        : SUCCESS
+
+WAR Generated      : mvt.war
+
+Git Push           : SUCCESS
+
+Jenkins Build      : SUCCESS
+
+Ansible Deployment : SUCCESS
+
+WAR Copied To      : /opt/tomcat/webapps/mvt.war
+
+Application URL    : http://localhost:9090/mvt/
+
+Status             : RUNNING
+```
+
+🚀 Complete Maven + Jenkins + Ansible + Tomcat CI/CD deployment verified.
+
